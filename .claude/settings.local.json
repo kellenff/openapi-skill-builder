@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:llmstxt.com)",
+      "WebSearch",
+      "WebFetch(domain:okineadev.github.io)"
+    ]
+  }
+}

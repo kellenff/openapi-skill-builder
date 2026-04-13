@@ -1,0 +1,56 @@
+# openapi-skill-builder
+
+Generate Deno-based OpenAPI skills from OpenAPI 3.x specifications.
+
+## Links
+
+- [GitHub Repository](https://github.com/kellenff/openapi-skill-builder)
+- [SKILL.md](./SKILL.md) — Skill definition for OpenClaw integration
+
+## Overview
+
+Generates complete skill scaffolds from OpenAPI specs: SKILL.md metadata, TypeScript API callers, environment configuration, and human-readable operation snapshots.
+
+## Key Files
+
+- [scripts/build_skill.ts](./scripts/build_skill.ts) — Generator entry point and full pipeline
+- [deno.json](./deno.json) — Deno tasks: build, test, verify
+- [references/capabilities.md](./references/capabilities.md) — Supported OpenAPI features
+- [references/fixtures.md](./references/fixtures.md) — Fixture structure and verification workflow
+
+## Generated Output
+
+Skills include:
+- `SKILL.md` — Skill manifest for OpenClaw
+- `deno.json` — Task runner configuration
+- `.env.example` — Environment variable template
+- `generated/manifest.json` — Full parsed OpenAPI structure
+- `generated/operations.json` — Per-operation metadata with schemas
+- `generated/snapshots.md` — Human-readable example HTTP requests/responses
+- `scripts/shared.ts` — Auth, URL building, schema utilities
+- `scripts/call_api.ts` — Generic operation runner
+- `scripts/operations/<id>.ts` — Per-operation wrapper scripts
+
+## Commands
+
+```
+deno task build --input <spec> --name <skill> --out <dir>   # Generate skill
+deno task verify                                               # Run fixture tests
+deno task verify:update                                        # Update fixture expectations
+deno task test                                                  # Unit tests
+```
+
+## Architecture
+
+Single-file generator with four stages:
+1. Load & parse (JSON/YAML from file or URL)
+2. Resolve $ref pointers recursively
+3. Build manifest (operations, auth hints, schemas)
+4. Emit templates (all generated files)
+
+## Examples
+
+Fixtures under `examples/` demonstrate three complexity tiers:
+- `basic/petstore-lite` — Minimal spec
+- `advanced/petstore-complex` — Full-featured spec with allOf/oneOf
+- `public/httpbin` — Real public API
