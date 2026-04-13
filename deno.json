@@ -1,0 +1,17 @@
+{
+  "imports": {
+    "yaml": "jsr:@std/yaml@^1.0.5",
+    "path": "jsr:@std/path@^1.1.2",
+    "flags": "jsr:@std/cli@^1.0.19/parse-args",
+    "@std/fs": "jsr:@std/fs@^1.0.23"
+  },
+  "tasks": {
+    "build": "deno run -A scripts/build_skill.ts --input INPUT --name NAME --out OUT",
+    "test": "deno test -A scripts/build_skill_test.ts",
+    "verify": "deno run -A scripts/verify_fixtures.ts",
+    "verify:update": "deno run -A scripts/verify_fixtures.ts --update"
+  },
+  "fmt": {
+    "lineWidth": 100
+  }
+}

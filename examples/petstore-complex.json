@@ -1,0 +1,372 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Petstore Extended",
+    "version": "2.0.0",
+    "description": "Feature-rich example with refs, allOf, OAuth2, multiple auth schemes, and response schemas."
+  },
+  "servers": [
+    { "url": "https://petstore.example.com/v2" },
+    { "url": "https://staging.petstore.example.com/v2" }
+  ],
+  "paths": {
+    "/pets": {
+      "get": {
+        "operationId": "listPets",
+        "summary": "List all pets",
+        "description": "Returns a paginated list of pets. Supports filtering by status and species.",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PageLimit" },
+          { "$ref": "#/components/parameters/PageOffset" },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by adoption status",
+            "schema": { "type": "string", "enum": ["available", "pending", "sold"], "default": "available" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of pets.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PetListResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createPet",
+        "summary": "Create a new pet",
+        "tags": ["pets"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreatePetRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pet created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/pets/{petId}": {
+      "get": {
+        "operationId": "getPet",
+        "summary": "Get a pet by ID",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PetId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pet details.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updatePet",
+        "summary": "Update a pet",
+        "description": "Partially update a pet's information.",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PetId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdatePetRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pet updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePet",
+        "summary": "Delete a pet",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PetId" }
+        ],
+        "responses": {
+          "204": { "description": "Pet deleted." },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "summary": "List orders",
+        "security": [{ "$ref": "#/components/securitySchemes/oauth2" }],
+        "responses": {
+          "200": {
+            "description": "Order list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Order" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrder",
+        "summary": "Place an order",
+        "security": [{ "$ref": "#/components/securitySchemes/oauth2" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order placed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Order" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic"
+      },
+      "oauth2": {
+        "type": "oauth2",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://petstore.example.com/oauth/token",
+            "scopes": {
+              "pets:read": "Read pet records",
+              "pets:write": "Create or modify pet records",
+              "orders:read": "Read order records",
+              "orders:write": "Place orders"
+            }
+          },
+          "authorizationCode": {
+            "authorizationUrl": "https://petstore.example.com/oauth/authorize",
+            "tokenUrl": "https://petstore.example.com/oauth/token",
+            "scopes": {
+              "pets:read": "Read pet records",
+              "pets:write": "Create or modify pet records"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "PetId": {
+        "name": "petId",
+        "in": "path",
+        "required": true,
+        "description": "Unique pet identifier",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PageLimit": {
+        "name": "limit",
+        "in": "query",
+        "description": "Maximum number of results",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      },
+      "PageOffset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Number of results to skip",
+        "schema": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request parameters.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication required.",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": { "type": "string" },
+            "description": "Indicates auth scheme to use"
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Insufficient permissions."
+      },
+      "NotFound": {
+        "description": "Resource not found.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Pet": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PetBase" },
+          {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid", "description": "Unique identifier" },
+              "tags": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Tag" }
+              }
+            }
+          }
+        ]
+      },
+      "PetBase": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "description": "Pet's name", "minLength": 1, "maxLength": 100 },
+          "species": {
+            "type": "string",
+            "enum": ["dog", "cat", "bird", "rabbit", "other"],
+            "description": "Species of the pet"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["available", "pending", "sold"],
+            "default": "available"
+          }
+        }
+      },
+      "PetListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Pet" }
+          },
+          "total": { "type": "integer", "description": "Total number of matching records" },
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" }
+        }
+      },
+      "CreatePetRequest": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "species": { "type": "string", "enum": ["dog", "cat", "bird", "rabbit", "other"] },
+          "status": { "type": "string", "enum": ["available", "pending", "sold"], "default": "available" }
+        }
+      },
+      "UpdatePetRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "status": { "type": "string", "enum": ["available", "pending", "sold"] }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "petId": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "status": { "type": "string", "enum": ["placed", "approved", "delivered"] },
+          "placedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "required": ["petId", "quantity"],
+        "properties": {
+          "petId": { "type": "string", "description": "ID of the pet to order" },
+          "quantity": { "type": "integer", "minimum": 1, "default": 1 }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "description": "Machine-readable error code" },
+          "message": { "type": "string", "description": "Human-readable error message" },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "issue": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    { "bearerAuth": [] },
+    { "apiKeyAuth": [] }
+  ]
+}

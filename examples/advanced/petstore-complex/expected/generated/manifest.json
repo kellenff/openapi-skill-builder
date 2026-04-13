@@ -1,0 +1,241 @@
+{
+  "skillName": "petstore-complex",
+  "source": "examples/advanced/petstore-complex/input/openapi.json",
+  "title": "Petstore Complex",
+  "version": "2.0.0",
+  "openapi": "3.0.3",
+  "servers": [
+    "https://complex.example.com/v1"
+  ],
+  "operations": [
+    {
+      "operationId": "getPet",
+      "method": "GET",
+      "path": "/pets/{petId}",
+      "summary": "Get pet",
+      "tags": [],
+      "parameters": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "OK",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dog",
+                  "cat"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
+        }
+      },
+      "security": [
+        {
+          "oauthMain": [
+            "pets:read"
+          ]
+        },
+        {
+          "apiKeyHeader": []
+        }
+      ],
+      "authHints": [
+        {
+          "schemeName": "oauthMain",
+          "type": "oauth2",
+          "flows": {
+            "clientCredentials": {
+              "tokenUrl": "https://auth.example.com/oauth/token",
+              "scopes": {
+                "pets:read": "Read pets",
+                "pets:write": "Write pets"
+              }
+            }
+          },
+          "scopes": [
+            "pets:read",
+            "pets:write"
+          ]
+        },
+        {
+          "schemeName": "apiKeyHeader",
+          "type": "apiKey",
+          "in": "header",
+          "name": "x-api-key"
+        }
+      ]
+    },
+    {
+      "operationId": "createPet",
+      "method": "POST",
+      "path": "/pets",
+      "summary": "Create pet",
+      "tags": [],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "contentTypes": [
+          "application/json"
+        ],
+        "schema": {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "dog",
+                    "cat"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "responses": {
+        "201": {
+          "description": "Created",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dog",
+                  "cat"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
+        }
+      },
+      "security": [
+        {
+          "oauthMain": [
+            "pets:read"
+          ]
+        },
+        {
+          "apiKeyHeader": []
+        }
+      ],
+      "authHints": [
+        {
+          "schemeName": "oauthMain",
+          "type": "oauth2",
+          "flows": {
+            "clientCredentials": {
+              "tokenUrl": "https://auth.example.com/oauth/token",
+              "scopes": {
+                "pets:read": "Read pets",
+                "pets:write": "Write pets"
+              }
+            }
+          },
+          "scopes": [
+            "pets:read",
+            "pets:write"
+          ]
+        },
+        {
+          "schemeName": "apiKeyHeader",
+          "type": "apiKey",
+          "in": "header",
+          "name": "x-api-key"
+        }
+      ]
+    }
+  ],
+  "securitySchemes": {
+    "oauthMain": {
+      "type": "oauth2",
+      "flows": {
+        "clientCredentials": {
+          "tokenUrl": "https://auth.example.com/oauth/token",
+          "scopes": {
+            "pets:read": "Read pets",
+            "pets:write": "Write pets"
+          }
+        }
+      }
+    },
+    "apiKeyHeader": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "x-api-key"
+    }
+  },
+  "authHints": [
+    {
+      "schemeName": "oauthMain",
+      "type": "oauth2",
+      "flows": {
+        "clientCredentials": {
+          "tokenUrl": "https://auth.example.com/oauth/token",
+          "scopes": {
+            "pets:read": "Read pets",
+            "pets:write": "Write pets"
+          }
+        }
+      },
+      "scopes": [
+        "pets:read",
+        "pets:write"
+      ]
+    },
+    {
+      "schemeName": "apiKeyHeader",
+      "type": "apiKey",
+      "in": "header",
+      "name": "x-api-key"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "imports": {
+    "flags": "jsr:@std/cli@^1.0.19/parse-args"
+  },
+  "tasks": {
+    "list-operations": "deno run -A scripts/list_operations.ts",
+    "call": "deno run -A scripts/call_api.ts",
+    "validate-env": "deno run -A scripts/validate_env.ts",
+    "op:getPet": "deno run -A scripts/operations/getPet.ts",
+    "op:createPet": "deno run -A scripts/operations/createPet.ts"
+  }
+}

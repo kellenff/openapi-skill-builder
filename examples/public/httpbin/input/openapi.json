@@ -1,0 +1,41 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HTTPBin Minimal",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://httpbin.org" }
+  ],
+  "paths": {
+    "/get": {
+      "get": {
+        "operationId": "httpGet",
+        "summary": "Echo query parameters",
+        "parameters": [
+          {
+            "name": "demo",
+            "in": "query",
+            "schema": { "type": "string", "default": "hello" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "args": { "type": "object" },
+                    "url": { "type": "string", "format": "uri" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

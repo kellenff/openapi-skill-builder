@@ -1,0 +1,51 @@
+{
+  "skillName": "httpbin",
+  "source": "examples/public/httpbin/input/openapi.json",
+  "title": "HTTPBin Minimal",
+  "version": "1.0.0",
+  "openapi": "3.0.3",
+  "servers": [
+    "https://httpbin.org"
+  ],
+  "operations": [
+    {
+      "operationId": "httpGet",
+      "method": "GET",
+      "path": "/get",
+      "summary": "Echo query parameters",
+      "tags": [],
+      "parameters": [
+        {
+          "name": "demo",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "default": "hello"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "OK",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "object"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      },
+      "security": [],
+      "authHints": []
+    }
+  ],
+  "securitySchemes": {},
+  "authHints": []
+}

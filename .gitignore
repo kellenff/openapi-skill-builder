@@ -1,0 +1,8 @@
+# Generated skill outputs (build artifacts)
+generated-skills/
+
+# Test temp output
+/var/folders/
+
+# OS files
+.DS_Store
