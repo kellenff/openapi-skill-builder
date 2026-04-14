@@ -1,0 +1,78 @@
+name: Publish to ClawHub
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - ".github/workflows/**"
+      - "examples/**"
+
+jobs:
+  bump-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # fetch all history for tags
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v1
+        with:
+          deno-version: stable
+
+      - name: Run bump script
+        id: bump
+        run: |
+          deno run -A scripts/bump_version.ts 2>&1 >> $GITHUB_OUTPUT
+
+      - name: Check if publish needed
+        if: steps.bump.outputs.bump_type == 'none'
+        run: |
+          echo "No conventional commits found. Skipping publish."
+          exit 0
+
+      - name: Run tests
+        run: |
+          deno task test
+          deno task verify
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Patch acceptLicenseTerms bug in clawhub CLI
+        run: |
+          # Find the clawhub CLI file after npx downloads it
+          npx clawhub --version 2>/dev/null || true
+          CLI=$(find ~/.npm/_npx -name "cli.js" -path "*/clawhub/dist/*" 2>/dev/null | head -1)
+          if [ -n "$CLI" ]; then
+            sed -i 's/"version"/"acceptLicenseTerms": true, "version"/' "$CLI"
+            echo "Patched: $CLI"
+          else
+            echo "Warning: clawhub CLI not found at expected path"
+          fi
+
+      - name: Publish to ClawHub
+        run: |
+          npx clawhub publish . \
+            --slug openapi-skill-builder \
+            --name "OpenAPI Skill Builder" \
+            --version "${{ steps.bump.outputs.new_version }}" \
+            --changelog "Version ${{ steps.bump.outputs.new_version }}"
+        env:
+          CLAWDHUB_TOKEN: ${{ secrets.CLAWDHUB_TOKEN }}
+
+      - name: Commit version bump
+        run: |
+          git add deno.json CHANGELOG.md
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.new_version }}"
+          git push origin main
+
+      - name: Create and push version tag
+        run: |
+          git tag "v${{ steps.bump.outputs.new_version }}"
+          git push origin "v${{ steps.bump.outputs.new_version }}"
