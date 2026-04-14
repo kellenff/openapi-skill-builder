@@ -1,4 +1,5 @@
 {
+  "version": "0.1.0",
   "imports": {
     "yaml": "jsr:@std/yaml@^1.0.5",
     "path": "jsr:@std/path@^1.1.2",
