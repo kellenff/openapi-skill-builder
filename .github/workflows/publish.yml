@@ -26,11 +26,7 @@ jobs:
       - name: Run bump script
         id: bump
         run: |
-          output=$(deno run -A scripts/bump_version.ts 2>&1)
-          echo "output=$output"
-          echo "$output" >> $GITHUB_OUTPUT
-        env:
-          GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          deno run -A scripts/bump_version.ts 2>&1 >> $GITHUB_OUTPUT
 
       - name: Check if publish needed
         if: steps.bump.outputs.bump_type == 'none'
