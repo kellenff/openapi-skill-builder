@@ -1,0 +1,26 @@
+name: PR Checks
+
+on:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v1
+        with:
+          deno-version: latest
+
+      - name: Lint
+        run: deno lint
+
+      - name: Check formatting
+        run: deno fmt --check
+
+      - name: Test
+        run: |
+          deno task test
+          deno task verify

@@ -9,9 +9,9 @@
  *   deno run -A scripts/verify_fixtures.ts --example basic/petstore-lite
  */
 
-import * as path from "jsr:@std/path";
-import { parseArgs } from "jsr:@std/cli@^1.0.19/parse-args";
-import { emptyDir, ensureDir, walk } from "jsr:@std/fs";
+import * as path from "path";
+import { parseArgs } from "flags";
+import { emptyDir, walk } from "@std/fs";
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -47,7 +47,7 @@ const BUILDER_SCRIPT = path.join(SKILL_BUILDER_DIR, "build_skill.ts");
 
 interface Example {
   relPath: string; // "basic/petstore-lite"
-  input: string;   // absolute path to input openapi.json
+  input: string; // absolute path to input openapi.json
   expected: string; // absolute path to expected/ dir
 }
 
@@ -67,8 +67,19 @@ function findExamples(filter?: string): Example[] {
       if (!sub.isDirectory) continue;
       const relPath = `${top.name}/${sub.name}`;
       if (filter && relPath !== filter) continue;
-      const inputPath = path.join(EXAMPLES_DIR, top.name, sub.name, "input", "openapi.json");
-      const expectedDir = path.join(EXAMPLES_DIR, top.name, sub.name, "expected");
+      const inputPath = path.join(
+        EXAMPLES_DIR,
+        top.name,
+        sub.name,
+        "input",
+        "openapi.json",
+      );
+      const expectedDir = path.join(
+        EXAMPLES_DIR,
+        top.name,
+        sub.name,
+        "expected",
+      );
       if (Deno.statSync(inputPath) && Deno.statSync(expectedDir)) {
         examples.push({ relPath, input: inputPath, expected: expectedDir });
       }
@@ -78,15 +89,28 @@ function findExamples(filter?: string): Example[] {
 }
 
 /** Run the skill builder and return the temp output directory. */
-async function buildExample(example: Example, skillName: string): Promise<string> {
+async function buildExample(
+  example: Example,
+  skillName: string,
+): Promise<string> {
   const outDir = await Deno.makeTempDir({ prefix: `openapi-fixture-verify-` });
-  const p = Deno.run({
-    cmd: [Deno.execPath(), "run", "-A", BUILDER_SCRIPT,
-      "--input", example.input, "--name", skillName, "--out", outDir],
+  const cmd = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "-A",
+      BUILDER_SCRIPT,
+      "--input",
+      example.input,
+      "--name",
+      skillName,
+      "--out",
+      outDir,
+    ],
   });
-  const { code } = await p.status();
-  await p.status(); // drain
-  if (code !== 0) throw new Error(`build_skill.ts exited ${code} for ${example.relPath}`);
+  const { code } = await (await cmd.spawn()).status;
+  if (code !== 0) {
+    throw new Error(`build_skill.ts exited ${code} for ${example.relPath}`);
+  }
   return outDir;
 }
 
@@ -98,7 +122,10 @@ interface DiffEntry {
   actual?: string;
 }
 
-async function diffDirectories(expected: string, actual: string): Promise<DiffEntry[]> {
+async function diffDirectories(
+  expected: string,
+  actual: string,
+): Promise<DiffEntry[]> {
   const diffs: DiffEntry[] = [];
 
   // Collect expected files
@@ -128,7 +155,12 @@ async function diffDirectories(expected: string, actual: string): Promise<DiffEn
       const actPath = actualFiles.get(rel)!;
       const actContent = await Deno.readTextFile(actPath);
       if (expContent !== actContent) {
-        diffs.push({ status: "changed", relPath: rel, expected: expContent, actual: actContent });
+        diffs.push({
+          status: "changed",
+          relPath: rel,
+          expected: expContent,
+          actual: actContent,
+        });
       }
     }
   }
@@ -153,7 +185,10 @@ function formatDiff(diff: DiffEntry, verbose: boolean): string {
     for (const l of expLines) lines.push(`      ${l}`);
     lines.push(`    ACTUAL (first 10 lines):`);
     for (const l of actLines) lines.push(`      ${l}`);
-    if (diff.expected.split("\n").length > 10 || (diff.actual ?? "").split("\n").length > 10) {
+    if (
+      diff.expected.split("\n").length > 10 ||
+      (diff.actual ?? "").split("\n").length > 10
+    ) {
       lines.push(`    ... (truncated)`);
     }
   }
@@ -181,7 +216,9 @@ async function copyTree(src: string, dst: string): Promise<void> {
 async function main() {
   const examples = findExamples(args.example ?? undefined);
   if (examples.length === 0) {
-    console.error(`No examples found${args.example ? ` for filter: ${args.example}` : ""}`);
+    console.error(
+      `No examples found${args.example ? ` for filter: ${args.example}` : ""}`,
+    );
     Deno.exit(1);
   }
 
@@ -195,7 +232,9 @@ async function main() {
   const failures: Array<{ example: string; diffs: DiffEntry[] }> = [];
 
   for (const example of examples) {
-    const skillName = example.relPath.replace(/^[^/]+\//, "").replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const skillName = example.relPath
+      .replace(/^[^/]+\//, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_");
     await Deno.stdout.write(new TextEncoder().encode(`[${example.relPath}] `));
 
     try {

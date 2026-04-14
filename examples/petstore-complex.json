@@ -23,7 +23,11 @@
             "name": "status",
             "in": "query",
             "description": "Filter by adoption status",
-            "schema": { "type": "string", "enum": ["available", "pending", "sold"], "default": "available" }
+            "schema": {
+              "type": "string",
+              "enum": ["available", "pending", "sold"],
+              "default": "available"
+            }
           }
         ],
         "responses": {
@@ -279,7 +283,12 @@
         "type": "object",
         "required": ["name"],
         "properties": {
-          "name": { "type": "string", "description": "Pet's name", "minLength": 1, "maxLength": 100 },
+          "name": {
+            "type": "string",
+            "description": "Pet's name",
+            "minLength": 1,
+            "maxLength": 100
+          },
           "species": {
             "type": "string",
             "enum": ["dog", "cat", "bird", "rabbit", "other"],
@@ -310,7 +319,11 @@
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 100 },
           "species": { "type": "string", "enum": ["dog", "cat", "bird", "rabbit", "other"] },
-          "status": { "type": "string", "enum": ["available", "pending", "sold"], "default": "available" }
+          "status": {
+            "type": "string",
+            "enum": ["available", "pending", "sold"],
+            "default": "available"
+          }
         }
       },
       "UpdatePetRequest": {

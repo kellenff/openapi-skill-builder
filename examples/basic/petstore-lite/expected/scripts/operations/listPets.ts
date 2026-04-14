@@ -22,7 +22,7 @@ if (args.help) {
 const env = await loadEnv(new URL('../../.env', import.meta.url));
 const baseUrl = String(args.server ?? env.API_BASE_URL ?? '').replace(/\/$/, '');
 if (!baseUrl) {
-  console.error("Missing API_BASE_URL for listPets. Copy .env.example to .env or pass --server.");
+  console.error("Missing API_BASE_URL for " + OPERATION_ID + ". Copy .env.example to .env or pass --server.");
   Deno.exit(1);
 }
 const params = kvList(args.param);
@@ -31,8 +31,12 @@ const url = buildUrl(baseUrl, ROUTE_PATH, params);
 const requestHeaders = new Headers(headers);
 requestHeaders.set("accept", "application/json");
 applyAuthHeaders(requestHeaders, env, {"authHints":[{"schemeName":"bearerAuth","type":"http","scheme":"bearer"}]});
-// No request body for this operation.
-const res = await fetch(url, { method: METHOD, headers: requestHeaders, body });
+let requestBody: string | undefined = undefined;
+if (args.body) {
+  requestBody = String(args.body);
+  if (!requestHeaders.has("content-type")) requestHeaders.set("content-type", "application/json");
+}
+const res = await fetch(url, { method: METHOD, headers: requestHeaders, body: requestBody });
 const text = await res.text();
 let parsedBody: unknown;
 try { parsedBody = JSON.parse(text); } catch { parsedBody = text; }

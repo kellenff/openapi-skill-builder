@@ -131,7 +131,9 @@ console.log(`Generated skill at ${outDir}`);
 async function loadText(input: string): Promise<string> {
   if (/^https?:\/\//i.test(input)) {
     const res = await fetch(input);
-    if (!res.ok) throw new Error(`Failed to fetch spec: ${res.status} ${res.statusText}`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch spec: ${res.status} ${res.statusText}`);
+    }
     return await res.text();
   }
   return await Deno.readTextFile(path.resolve(input));
@@ -140,11 +142,15 @@ async function loadText(input: string): Promise<string> {
 function parseSpec(raw: string, sourceName: string): Record<string, unknown> {
   const trimmed = raw.trim();
   try {
-    if (trimmed.startsWith("{") || trimmed.startsWith("[")) return JSON.parse(raw);
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      return JSON.parse(raw);
+    }
     return yaml.parse(raw) as Record<string, unknown>;
   } catch (error) {
     throw new Error(
-      `Failed to parse OpenAPI spec (${sourceName}): ${error instanceof Error ? error.message : String(error)}`,
+      `Failed to parse OpenAPI spec (${sourceName}): ${
+        error instanceof Error ? error.message : String(error)
+      }`,
     );
   }
 }
@@ -154,9 +160,15 @@ function parseSpec(raw: string, sourceName: string): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 /** Resolve a JSON Pointer string like "#/components/schemas/Foo" against the spec root. */
-function resolveRef<T = unknown>(spec: Record<string, unknown>, ref: string): T | undefined {
+function resolveRef<T = unknown>(
+  spec: Record<string, unknown>,
+  ref: string,
+): T | undefined {
   if (!ref.startsWith("#/")) return undefined;
-  const parts = ref.slice(2).split("/").map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
+  const parts = ref
+    .slice(2)
+    .split("/")
+    .map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
   let current: unknown = spec;
   for (const part of parts) {
     if (current === null || typeof current !== "object") return undefined;
@@ -168,14 +180,18 @@ function resolveRef<T = unknown>(spec: Record<string, unknown>, ref: string): T 
 /** Recursively resolve all $ref nodes in an object/array tree. */
 function resolveRefsInTree<T>(spec: Record<string, unknown>, node: T): T {
   if (node === null || typeof node !== "object") return node;
-  if (Array.isArray(node)) return node.map((v) => resolveRefsInTree(spec, v)) as T;
+  if (Array.isArray(node)) {
+    return node.map((v) => resolveRefsInTree(spec, v)) as T;
+  }
   const obj = node as Record<string, unknown>;
   if (typeof obj.$ref === "string") {
     const resolved = resolveRef(spec, obj.$ref);
     if (resolved !== undefined) return resolveRefsInTree(spec, resolved as T);
   }
   const result: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) result[k] = resolveRefsInTree(spec, v);
+  for (const [k, v] of Object.entries(obj)) {
+    result[k] = resolveRefsInTree(spec, v);
+  }
   return result as T;
 }
 
@@ -218,17 +234,29 @@ function normalizeSchema(schema: unknown): SchemaDetail | undefined {
       ? normalizeSchema(s.additionalProperties)
       : false;
   }
-  if (s.items && typeof s.items === "object") out.items = normalizeSchema(s.items);
+  if (s.items && typeof s.items === "object") {
+    out.items = normalizeSchema(s.items);
+  }
   if (s.properties && typeof s.properties === "object") {
     out.properties = {};
-    for (const [pk, pv] of Object.entries(s.properties as Record<string, unknown>)) {
+    for (
+      const [pk, pv] of Object.entries(
+        s.properties as Record<string, unknown>,
+      )
+    ) {
       (out.properties as Record<string, SchemaDetail>)[pk] = normalizeSchema(pv) ?? {};
     }
   }
   if (Array.isArray(s.required)) out.required = s.required.map(String);
-  if (Array.isArray(s.allOf)) out.allOf = s.allOf.map((v) => normalizeSchema(v) ?? {});
-  if (Array.isArray(s.oneOf)) out.oneOf = s.oneOf.map((v) => normalizeSchema(v) ?? {});
-  if (Array.isArray(s.anyOf)) out.anyOf = s.anyOf.map((v) => normalizeSchema(v) ?? {});
+  if (Array.isArray(s.allOf)) {
+    out.allOf = s.allOf.map((v) => normalizeSchema(v) ?? {});
+  }
+  if (Array.isArray(s.oneOf)) {
+    out.oneOf = s.oneOf.map((v) => normalizeSchema(v) ?? {});
+  }
+  if (Array.isArray(s.anyOf)) {
+    out.anyOf = s.anyOf.map((v) => normalizeSchema(v) ?? {});
+  }
   return out;
 }
 
@@ -236,14 +264,23 @@ function normalizeSchema(schema: unknown): SchemaDetail | undefined {
 // Manifest builder
 // ---------------------------------------------------------------------------
 
-function buildManifest(skillName: string, source: string, spec: Record<string, unknown>): BuildManifest {
+function buildManifest(
+  skillName: string,
+  source: string,
+  spec: Record<string, unknown>,
+): BuildManifest {
   // Fully resolve all $refs in the spec once for cheap subsequent lookups.
-  const resolved = resolveRefsInTree<Record<string, unknown>>(spec, spec) as Record<string, unknown>;
+  const resolved = resolveRefsInTree<Record<string, unknown>>(
+    spec,
+    spec,
+  ) as Record<string, unknown>;
 
-  const securitySchemes = (resolved.components as Record<string, unknown> | undefined)?.securitySchemes ?? {} as Record<string, unknown>;
+  const securitySchemes = (resolved.components as Record<string, unknown> | undefined)
+    ?.securitySchemes ?? ({} as Record<string, unknown>);
   // Global security from the RAW spec so $ref keys are preserved.
   const rawGlobalSecurity = (spec.security as Array<Record<string, unknown>> | undefined) ?? [];
-  const resolvedGlobalSecurity = (resolved.security as Array<Record<string, unknown>> | undefined) ?? [];
+  const resolvedGlobalSecurity =
+    (resolved.security as Array<Record<string, unknown>> | undefined) ?? [];
   const paths = (resolved.paths as Record<string, unknown>) ?? {};
 
   const operations: OperationRecord[] = [];
@@ -252,49 +289,70 @@ function buildManifest(skillName: string, source: string, spec: Record<string, u
     if (!methods || typeof methods !== "object") continue;
     const methodsObj = methods as Record<string, unknown>;
     // Path-level params from the resolved view.
-    const pathLevelParams = ((methodsObj.parameters as Array<Record<string, unknown>> | undefined) ?? []).map(
-      (p) => normalizeParameter(resolved, p),
-    );
+    const pathLevelParams = (
+      (methodsObj.parameters as Array<Record<string, unknown>> | undefined) ??
+        []
+    ).map((p) => normalizeParameter(resolved, p));
     // Path-level params from the raw spec (to preserve $ref keys for auth resolution).
-    const rawPathParams = ((methodsObj.parameters as Array<Record<string, unknown>> | undefined) ?? []).map(
-      (p) => (p as Record<string, unknown>).name ? p : p,
-    );
+    const _rawPathParams = (
+      (methodsObj.parameters as Array<Record<string, unknown>> | undefined) ??
+        []
+    ).map((p) => ((p as Record<string, unknown>).name ? p : p));
 
     for (const [method, op] of Object.entries(methodsObj)) {
       const normalizedMethod = method.toUpperCase();
-      if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(normalizedMethod)) continue;
+      if (
+        !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(
+          normalizedMethod,
+        )
+      ) {
+        continue;
+      }
 
       const operation = op as Record<string, unknown>;
       // Raw operation from spec (preserves $ref keys in security).
-      const rawOp = (spec.paths as Record<string, Record<string, unknown>>)?.[routePath]?.[method] as
-        | Record<string, unknown>
-        | undefined;
+      const rawOp = (spec.paths as Record<string, Record<string, unknown>>)?.[
+        routePath
+      ]?.[method] as Record<string, unknown> | undefined;
 
       const parameters: ParameterRecord[] = [
         ...pathLevelParams,
-        ...((operation.parameters as Array<Record<string, unknown>> | undefined) ?? []).map(
-          (p) => normalizeParameter(resolved, p),
-        ),
+        ...(
+          (operation.parameters as
+            | Array<Record<string, unknown>>
+            | undefined) ?? []
+        ).map((p) => normalizeParameter(resolved, p)),
       ];
 
       // Use raw security so that $ref keys are not lost after resolution.
-      const rawSecurity: Array<Record<string, unknown>> = (
-        rawOp?.security as Array<Record<string, unknown>> | undefined
-      ) ?? rawGlobalSecurity;
+      const rawSecurity: Array<Record<string, unknown>> =
+        (rawOp?.security as Array<Record<string, unknown>> | undefined) ??
+          rawGlobalSecurity;
       const effectiveSecurity = operation.security ?? resolvedGlobalSecurity;
 
       operations.push({
-        operationId: String(operation.operationId ?? makeOperationId(normalizedMethod, routePath)),
+        operationId: String(
+          operation.operationId ?? makeOperationId(normalizedMethod, routePath),
+        ),
         method: normalizedMethod,
         path: routePath,
         summary: operation.summary ? String(operation.summary) : undefined,
         description: operation.description ? String(operation.description) : undefined,
         tags: Array.isArray(operation.tags) ? operation.tags.map(String) : [],
         parameters,
-        requestBody: normalizeRequestBody(resolved, operation.requestBody as Record<string, unknown> | undefined),
-        responses: normalizeResponses(resolved, operation.responses as Record<string, unknown> | undefined),
+        requestBody: normalizeRequestBody(
+          resolved,
+          operation.requestBody as Record<string, unknown> | undefined,
+        ),
+        responses: normalizeResponses(
+          resolved,
+          operation.responses as Record<string, unknown> | undefined,
+        ),
         security: effectiveSecurity,
-        authHints: resolveAuthHints(rawSecurity, securitySchemes as Record<string, unknown>),
+        authHints: resolveAuthHints(
+          rawSecurity,
+          securitySchemes as Record<string, unknown>,
+        ),
       });
     }
   }
@@ -306,14 +364,21 @@ function buildManifest(skillName: string, source: string, spec: Record<string, u
     version: resolved.info ? String((resolved.info as Record<string, unknown>).version) : undefined,
     openapi: resolved.openapi ? String(resolved.openapi) : undefined,
     servers: Array.isArray(resolved.servers)
-      ? resolved.servers.map((s: unknown) => {
-        const server = s as Record<string, unknown>;
-        return server?.url ? String(server.url) : "";
-      }).filter(Boolean)
+      ? resolved.servers
+        .map((s: unknown) => {
+          const server = s as Record<string, unknown>;
+          return server?.url ? String(server.url) : "";
+        })
+        .filter(Boolean)
       : [],
     operations,
     securitySchemes: securitySchemes as Record<string, unknown>,
-    authHints: uniqueAuthHints(resolveAuthHints(rawGlobalSecurity, securitySchemes as Record<string, unknown>)),
+    authHints: uniqueAuthHints(
+      resolveAuthHints(
+        rawGlobalSecurity,
+        securitySchemes as Record<string, unknown>,
+      ),
+    ),
   };
 }
 
@@ -327,7 +392,9 @@ function resolveAuthHints(
     if ("$ref" in requirement && typeof requirement["$ref"] === "string") {
       const ref = requirement["$ref"] as string;
       const schemeName = ref.split("/").pop() ?? "";
-      const scheme = securitySchemes[schemeName] as Record<string, unknown> | undefined;
+      const scheme = securitySchemes[schemeName] as
+        | Record<string, unknown>
+        | undefined;
       if (scheme) {
         out.push(makeAuthHint(schemeName, scheme));
       }
@@ -336,8 +403,16 @@ function resolveAuthHints(
     for (const [schemeName, _scopes] of Object.entries(requirement)) {
       if (typeof schemeName !== "string") continue;
       // Skip synthetic keys that leaked from resolved refs.
-      if (schemeName === "$ref" || schemeName === "type" || schemeName === "flows") continue;
-      const scheme = securitySchemes[schemeName] as Record<string, unknown> | undefined;
+      if (
+        schemeName === "$ref" ||
+        schemeName === "type" ||
+        schemeName === "flows"
+      ) {
+        continue;
+      }
+      const scheme = securitySchemes[schemeName] as
+        | Record<string, unknown>
+        | undefined;
       if (!scheme) continue;
       out.push(makeAuthHint(schemeName, scheme));
     }
@@ -345,7 +420,10 @@ function resolveAuthHints(
   return uniqueAuthHints(out);
 }
 
-function makeAuthHint(schemeName: string, scheme: Record<string, unknown>): AuthHint {
+function makeAuthHint(
+  schemeName: string,
+  scheme: Record<string, unknown>,
+): AuthHint {
   const hint: AuthHint = {
     schemeName,
     type: String(scheme.type ?? "unknown"),
@@ -376,7 +454,9 @@ function collectScopes(schemes: Record<string, unknown>): string[] {
   for (const [, scheme] of Object.entries(schemes)) {
     if (!scheme || typeof scheme !== "object") continue;
     const s = scheme as Record<string, unknown>;
-    if (s.type !== "oauth2" || !s.flows || typeof s.flows !== "object") continue;
+    if (s.type !== "oauth2" || !s.flows || typeof s.flows !== "object") {
+      continue;
+    }
     for (const [, flow] of Object.entries(s.flows as Record<string, unknown>)) {
       if (!flow || typeof flow !== "object") continue;
       const f = flow as Record<string, unknown>;
@@ -387,7 +467,11 @@ function collectScopes(schemes: Record<string, unknown>): string[] {
         }
       } else if (f.scopes && typeof f.scopes === "object") {
         // Object form: { "pets:read": "Read pets", ... } — keys are scope names.
-        for (const scopeName of Object.keys(f.scopes as Record<string, unknown>)) {
+        for (
+          const scopeName of Object.keys(
+            f.scopes as Record<string, unknown>,
+          )
+        ) {
           scopes.push(scopeName);
         }
       }
@@ -397,14 +481,19 @@ function collectScopes(schemes: Record<string, unknown>): string[] {
 }
 
 function makeOperationId(method: string, routePath: string): string {
-  return `${method.toLowerCase()}_${routePath.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
+  return `${method.toLowerCase()}_${
+    routePath.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")
+  }`;
 }
 
 function toScriptFileName(operationId: string): string {
   return operationId.replace(/[^a-zA-Z0-9._-]+/g, "_") + ".ts";
 }
 
-function normalizeParameter(spec: Record<string, unknown>, parameter: Record<string, unknown>): ParameterRecord {
+function normalizeParameter(
+  spec: Record<string, unknown>,
+  parameter: Record<string, unknown>,
+): ParameterRecord {
   const raw = resolveRefOnce(spec, parameter) as Record<string, unknown>;
   return {
     name: String(raw.name ?? raw.$ref ?? "unknown"),
@@ -421,7 +510,10 @@ function normalizeRequestBody(
 ): RequestBodyRecord | undefined {
   if (!requestBody || typeof requestBody !== "object") return undefined;
   const raw = resolveRefOnce(spec, requestBody) as Record<string, unknown>;
-  const content = (raw.content ?? {}) as Record<string, Record<string, unknown>>;
+  const content = (raw.content ?? {}) as Record<
+    string,
+    Record<string, unknown>
+  >;
   const contentTypes = Object.keys(content);
   if (!contentTypes.length) return undefined;
   let schema: SchemaDetail | undefined;
@@ -429,8 +521,12 @@ function normalizeRequestBody(
   let examples: unknown[] | undefined;
   for (const [, ctEntry] of Object.entries(content)) {
     if (!ctEntry || typeof ctEntry !== "object") continue;
-    if (ctEntry.schema) schema = normalizeSchema(resolveRefOnce(spec, ctEntry.schema));
-    if ("example" in ctEntry) example = (ctEntry as Record<string, unknown>).example;
+    if (ctEntry.schema) {
+      schema = normalizeSchema(resolveRefOnce(spec, ctEntry.schema));
+    }
+    if ("example" in ctEntry) {
+      example = (ctEntry as Record<string, unknown>).example;
+    }
     if (Array.isArray((ctEntry as Record<string, unknown>).examples)) {
       examples = (ctEntry as Record<string, unknown>).examples as unknown[];
     }
@@ -453,7 +549,10 @@ function normalizeResponses(
   for (const [code, resp] of Object.entries(responses)) {
     if (!resp || typeof resp !== "object") continue;
     const r = resolveRefOnce(spec, resp) as Record<string, unknown>;
-    const content = (r.content ?? {}) as Record<string, Record<string, unknown>>;
+    const content = (r.content ?? {}) as Record<
+      string,
+      Record<string, unknown>
+    >;
     let schema: SchemaDetail | undefined;
     for (const [, ctEntry] of Object.entries(content)) {
       if (ctEntry && typeof ctEntry === "object" && ctEntry.schema) {
@@ -461,7 +560,10 @@ function normalizeResponses(
         break;
       }
     }
-    out[code] = { description: typeof r.description === "string" ? r.description : "", schema };
+    out[code] = {
+      description: typeof r.description === "string" ? r.description : "",
+      schema,
+    };
   }
   return out;
 }
@@ -470,8 +572,13 @@ function normalizeResponses(
 // File emission
 // ---------------------------------------------------------------------------
 
-async function emitSkill(outDir: string, manifest: BuildManifest): Promise<void> {
-  await Deno.mkdir(path.join(outDir, "scripts", "operations"), { recursive: true });
+async function emitSkill(
+  outDir: string,
+  manifest: BuildManifest,
+): Promise<void> {
+  await Deno.mkdir(path.join(outDir, "scripts", "operations"), {
+    recursive: true,
+  });
   await Deno.mkdir(path.join(outDir, "generated"), { recursive: true });
 
   await Deno.writeTextFile(
@@ -487,19 +594,51 @@ async function emitSkill(outDir: string, manifest: BuildManifest): Promise<void>
     renderSnapshotsMd(manifest),
   );
 
-  await Deno.writeTextFile(path.join(outDir, "SKILL.md"), renderSkillMd(manifest));
-  await Deno.writeTextFile(path.join(outDir, "README.md"), renderReadme(manifest));
-  await Deno.writeTextFile(path.join(outDir, "deno.json"), renderDenoJson(manifest));
-  await Deno.writeTextFile(path.join(outDir, ".env.example"), renderEnvExample(manifest));
-  await Deno.writeTextFile(path.join(outDir, "scripts", "call_api.ts"), renderCallApiTs());
-  await Deno.writeTextFile(path.join(outDir, "scripts", "list_operations.ts"), renderListOpsTs());
-  await Deno.writeTextFile(path.join(outDir, "scripts", "shared.ts"), renderSharedTs());
-  await Deno.writeTextFile(path.join(outDir, "scripts", "env.ts"), renderEnvTs());
-  await Deno.writeTextFile(path.join(outDir, "scripts", "validate_env.ts"), renderValidateEnvTs(manifest));
+  await Deno.writeTextFile(
+    path.join(outDir, "SKILL.md"),
+    renderSkillMd(manifest),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "README.md"),
+    renderReadme(manifest),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "deno.json"),
+    renderDenoJson(manifest),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, ".env.example"),
+    renderEnvExample(manifest),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "scripts", "call_api.ts"),
+    renderCallApiTs(),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "scripts", "list_operations.ts"),
+    renderListOpsTs(),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "scripts", "shared.ts"),
+    renderSharedTs(),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "scripts", "env.ts"),
+    renderEnvTs(),
+  );
+  await Deno.writeTextFile(
+    path.join(outDir, "scripts", "validate_env.ts"),
+    renderValidateEnvTs(manifest),
+  );
 
   for (const operation of manifest.operations) {
     await Deno.writeTextFile(
-      path.join(outDir, "scripts", "operations", toScriptFileName(operation.operationId)),
+      path.join(
+        outDir,
+        "scripts",
+        "operations",
+        toScriptFileName(operation.operationId),
+      ),
       renderOperationWrapper(operation),
     );
   }
@@ -520,7 +659,13 @@ function renderSnapshotsMd(manifest: BuildManifest): string {
 
   for (const op of manifest.operations) {
     const opExample = exampleForOperation(op);
-    lines.push(...renderOperationSnapshot(op, opExample, manifest.servers[0] ?? "https://example.com"));
+    lines.push(
+      ...renderOperationSnapshot(
+        op,
+        opExample,
+        manifest.servers[0] ?? "https://example.com",
+      ),
+    );
   }
 
   return lines.join("\n") + "\n";
@@ -539,7 +684,7 @@ function exampleForOperation(op: OperationRecord): Record<string, unknown> {
       } else if (schema.enum?.length) {
         example[p.name] = schema.enum[0];
       } else if (schema.type === "integer" || schema.type === "number") {
-        example[p.name] = schema.default ?? (schema.minimum ?? 1);
+        example[p.name] = schema.default ?? schema.minimum ?? 1;
       } else if (schema.type === "boolean") {
         example[p.name] = true;
       } else {
@@ -557,7 +702,9 @@ function exampleForOperation(op: OperationRecord): Record<string, unknown> {
   return example;
 }
 
-function exampleFromSchema(schema: SchemaDetail | undefined): Record<string, unknown> {
+function exampleFromSchema(
+  schema: SchemaDetail | undefined,
+): Record<string, unknown> {
   if (!schema) return {};
   if (schema.example !== undefined && typeof schema.example === "object") {
     return schema.example as Record<string, unknown>;
@@ -571,7 +718,7 @@ function exampleFromSchema(schema: SchemaDetail | undefined): Record<string, unk
       } else if (v.enum?.length) {
         obj[k] = v.enum[0];
       } else if (v.type === "integer" || v.type === "number") {
-        obj[k] = v.default ?? (v.minimum ?? 1);
+        obj[k] = v.default ?? v.minimum ?? 1;
       } else if (v.type === "boolean") {
         obj[k] = v.default ?? true;
       } else if (v.type === "array") {
@@ -616,7 +763,9 @@ function renderOperationSnapshot(
   if (op.parameters.length) {
     lines.push(`### Parameters`);
     lines.push("");
-    lines.push("| Name | In | Required | Type | Default | Enum | Description |");
+    lines.push(
+      "| Name | In | Required | Type | Default | Enum | Description |",
+    );
     lines.push("| --- | --- | --- | --- | --- | --- | --- |");
     for (const p of op.parameters) {
       const s = p.schema;
@@ -624,7 +773,11 @@ function renderOperationSnapshot(
       const def = s?.default !== undefined ? String(s.default) : "—";
       const en = s?.enum ? s.enum.join(", ") : "—";
       const desc = p.description ? p.description.replace(/\|/g, "\\|") : "—";
-      lines.push(`| \`${p.name}\` | ${p.in} | ${p.required ? "yes" : "no"} | ${type} | ${def} | ${en} | ${desc} |`);
+      lines.push(
+        `| \`${p.name}\` | ${p.in} | ${
+          p.required ? "yes" : "no"
+        } | ${type} | ${def} | ${en} | ${desc} |`,
+      );
     }
     lines.push("");
   }
@@ -637,8 +790,12 @@ function renderOperationSnapshot(
 
   // Build the request path, including query string from example params
   const { __body: _body, ...queryExample } = example;
-  const qPairs = Object.entries(queryExample).filter(([, v]) => v !== undefined);
-  const qStr = qPairs.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+  const qPairs = Object.entries(queryExample).filter(
+    ([, v]) => v !== undefined,
+  );
+  const qStr = qPairs
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join("&");
   const reqPath = qPairs.length ? `${op.path}?${qStr}` : op.path;
 
   reqLines.push(`${op.method} ${reqPath} HTTP/1.1`);
@@ -670,7 +827,9 @@ function renderOperationSnapshot(
   lines.push("");
 
   // Example responses
-  const responseCodes = Object.keys(op.responses).filter((c) => c.startsWith("2") || c === "default");
+  const responseCodes = Object.keys(op.responses).filter(
+    (c) => c.startsWith("2") || c === "default",
+  );
   for (const code of responseCodes) {
     const resp = op.responses[code];
     const bodyExample = exampleFromSchema(resp.schema);
@@ -696,7 +855,6 @@ function renderOperationSnapshot(
 // Template renderers
 // ---------------------------------------------------------------------------
 
-
 function renderSkillMd(manifest: BuildManifest): string {
   const servers = manifest.servers.length
     ? manifest.servers.map((s) => `- \`${s}\``).join("\n")
@@ -705,17 +863,23 @@ function renderSkillMd(manifest: BuildManifest): string {
     if (h.type === "oauth2" && h.scopes?.length) {
       return `- **${h.schemeName}** (OAuth2): \`${h.scopes.join("`, `")}\``;
     }
-    if (h.in && h.name) return `- **${h.schemeName}** (${h.type}/${h.in}: ${h.name})`;
+    if (h.in && h.name) {
+      return `- **${h.schemeName}** (${h.type}/${h.in}: ${h.name})`;
+    }
     return `- **${h.schemeName}** (${h.type}${h.scheme ? `/${h.scheme}` : ""})`;
   });
-  const opsTable = manifest.operations.map(
-    (op) => `${String(op.operationId).padEnd(34)} ${op.method.padEnd(7)} ${op.path}`,
-  ).join("\n");
+  const opsTable = manifest.operations
+    .map(
+      (op) => `${String(op.operationId).padEnd(34)} ${op.method.padEnd(7)} ${op.path}`,
+    )
+    .join("\n");
 
   return [
     "---",
     `name: ${manifest.skillName}`,
-    `description: ${manifest.title ? `${manifest.title} — ` : ""}Generated from OpenAPI spec. Uses Deno scripts for API interaction.`,
+    `description: ${
+      manifest.title ? `${manifest.title} — ` : ""
+    }Generated from OpenAPI spec. Uses Deno scripts for API interaction.`,
     "license: MIT",
     'allowed-tools: ["exec", "read"]',
     "---",
@@ -748,7 +912,9 @@ function renderSkillMd(manifest: BuildManifest): string {
     "`deno task call -- --operation <operationId> [--param key=value]...`",
     "",
     "### Per-operation wrappers",
-    manifest.operations.map((op) => `\`deno task op:${op.operationId} -- --param key=value\``).join("\n"),
+    manifest.operations
+      .map((op) => `\`deno task op:${op.operationId} -- --param key=value\``)
+      .join("\n"),
     "",
     "### Validate environment",
     "`deno task validate-env`",
@@ -759,13 +925,18 @@ function renderSkillMd(manifest: BuildManifest): string {
     "- Review `generated/operations.json` for full operation metadata.",
     "- Run `deno task validate-env` to check env readiness.",
     "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function renderReadme(manifest: BuildManifest): string {
-  const sampleOps = manifest.operations.slice(0, 10).map(
-    (op) => `- **${op.operationId}** — ${op.summary ?? `${op.method} ${op.path}`}`,
-  ).join("\n");
+  const sampleOps = manifest.operations
+    .slice(0, 10)
+    .map(
+      (op) => `- **${op.operationId}** — ${op.summary ?? `${op.method} ${op.path}`}`,
+    )
+    .join("\n");
   return [
     `# ${manifest.skillName}`,
     "",
@@ -782,16 +953,22 @@ function renderReadme(manifest: BuildManifest): string {
     `- Auth schemes: ${manifest.authHints.length}`,
     "",
     "## Servers",
-    manifest.servers.length ? manifest.servers.map((s) => `- ${s}`).join("\n") : "- No explicit servers found",
+    manifest.servers.length
+      ? manifest.servers.map((s) => `- ${s}`).join("\n")
+      : "- No explicit servers found",
     "",
     "## Security schemes",
     manifest.authHints.length
-      ? manifest.authHints.map((h) => {
-        let extra = "";
-        if (h.type === "oauth2" && h.scopes?.length) extra = ` — scopes: \`${h.scopes.join("`, `")}\``;
-        if (h.in && h.name) extra = ` (${h.in}: ${h.name})`;
-        return `- ${h.schemeName}: ${h.type}${h.scheme ? `/${h.scheme}` : ""}${extra}`;
-      }).join("\n")
+      ? manifest.authHints
+        .map((h) => {
+          let extra = "";
+          if (h.type === "oauth2" && h.scopes?.length) {
+            extra = ` — scopes: \`${h.scopes.join("`, `")}\``;
+          }
+          if (h.in && h.name) extra = ` (${h.in}: ${h.name})`;
+          return `- ${h.schemeName}: ${h.type}${h.scheme ? `/${h.scheme}` : ""}${extra}`;
+        })
+        .join("\n")
       : "- No security schemes declared",
     "",
     "## Operations",
@@ -813,7 +990,9 @@ function renderReadme(manifest: BuildManifest): string {
     "6. Or call directly via a generated wrapper:",
     "`deno task op:<operationId> -- --param key=value`",
     "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function renderDenoJson(manifest: BuildManifest): string {
@@ -823,13 +1002,20 @@ function renderDenoJson(manifest: BuildManifest): string {
     "validate-env": "deno run -A scripts/validate_env.ts",
   };
   for (const operation of manifest.operations) {
-    tasks[`op:${operation.operationId}`] =
-      `deno run -A scripts/operations/${toScriptFileName(operation.operationId)}`;
+    tasks[`op:${operation.operationId}`] = `deno run -A scripts/operations/${
+      toScriptFileName(operation.operationId)
+    }`;
   }
-  return JSON.stringify({
-    imports: { flags: "jsr:@std/cli@^1.0.19/parse-args" },
-    tasks,
-  }, null, 2) + "\n";
+  return (
+    JSON.stringify(
+      {
+        imports: { flags: "jsr:@std/cli@^1.0.19/parse-args" },
+        tasks,
+      },
+      null,
+      2,
+    ) + "\n"
+  );
 }
 
 function renderEnvExample(manifest: BuildManifest): string {
@@ -847,14 +1033,22 @@ function renderEnvExample(manifest: BuildManifest): string {
   ];
   for (const hint of manifest.authHints) {
     if (hint.type === "apiKey" && hint.name) {
-      lines.push(`# ${hint.schemeName}: api-key "${hint.name}" in ${hint.in ?? "header"} → API_KEY`);
+      lines.push(
+        `# ${hint.schemeName}: api-key "${hint.name}" in ${hint.in ?? "header"} → API_KEY`,
+      );
     }
     if (hint.type === "http") {
-      if (hint.scheme === "bearer") lines.push(`# ${hint.schemeName}: bearer → API_TOKEN`);
-      if (hint.scheme === "basic") lines.push(`# ${hint.schemeName}: basic → API_USERNAME / API_PASSWORD`);
+      if (hint.scheme === "bearer") {
+        lines.push(`# ${hint.schemeName}: bearer → API_TOKEN`);
+      }
+      if (hint.scheme === "basic") {
+        lines.push(`# ${hint.schemeName}: basic → API_USERNAME / API_PASSWORD`);
+      }
     }
     if (hint.type === "oauth2") {
-      lines.push(`# ${hint.schemeName}: OAuth2 → OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET / OAUTH_TOKEN_URL`);
+      lines.push(
+        `# ${hint.schemeName}: OAuth2 → OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET / OAUTH_TOKEN_URL`,
+      );
     }
   }
   return lines.join("\n") + "\n";
@@ -863,7 +1057,7 @@ function renderEnvExample(manifest: BuildManifest): string {
 function renderEnvTs(): string {
   return [
     "#!/usr/bin/env -S deno run -A",
-    '/** Parse a .env file into a Record<string,string>. Skips blank/comment lines. */',
+    "/** Parse a .env file into a Record<string,string>. Skips blank/comment lines. */",
     "export async function loadEnv(envPath: URL): Promise<Record<string, string>> {",
     "  try {",
     "    const text = await Deno.readTextFile(envPath);",
@@ -889,26 +1083,42 @@ function renderEnvTs(): string {
 
 function renderValidateEnvTs(manifest: BuildManifest): string {
   const checks: string[] = [];
-  checks.push("  if (!env.API_BASE_URL) errors.push('API_BASE_URL is required');");
+  checks.push(
+    "  if (!env.API_BASE_URL) errors.push('API_BASE_URL is required');",
+  );
 
   for (const h of manifest.authHints) {
     if (h.type === "http" && h.scheme === "bearer") {
       checks.push(`  // ${h.schemeName}: bearer → API_TOKEN`);
-      checks.push(`  if (!env.API_TOKEN) errors.push(\`\${h.schemeName} requires API_TOKEN\`);`);
+      checks.push(
+        `  if (!env.API_TOKEN) errors.push(\`\${h.schemeName} requires API_TOKEN\`);`,
+      );
     }
     if (h.type === "http" && h.scheme === "basic") {
       checks.push(`  // ${h.schemeName}: basic → API_USERNAME`);
-      checks.push(`  if (!env.API_USERNAME) errors.push(\`\${h.schemeName} requires API_USERNAME\`);`);
+      checks.push(
+        `  if (!env.API_USERNAME) errors.push(\`\${h.schemeName} requires API_USERNAME\`);`,
+      );
     }
     if (h.type === "apiKey") {
-      checks.push(`  // ${h.schemeName}: apiKey (${h.in}: ${h.name}) → API_KEY`);
-      checks.push(`  if (!env.API_KEY) errors.push(\`\${h.schemeName} requires API_KEY\`);`);
+      checks.push(
+        `  // ${h.schemeName}: apiKey (${h.in}: ${h.name}) → API_KEY`,
+      );
+      checks.push(
+        `  if (!env.API_KEY) errors.push(\`\${h.schemeName} requires API_KEY\`);`,
+      );
     }
     if (h.type === "oauth2") {
       checks.push(`  // ${h.schemeName}: OAuth2`);
-      checks.push(`  if (!env.OAUTH_CLIENT_ID) errors.push(\`\${h.schemeName} requires OAUTH_CLIENT_ID\`);`);
-      checks.push(`  if (!env.OAUTH_CLIENT_SECRET) errors.push(\`\${h.schemeName} requires OAUTH_CLIENT_SECRET\`);`);
-      checks.push(`  if (!env.OAUTH_TOKEN_URL) errors.push(\`\${h.schemeName} requires OAUTH_TOKEN_URL\`);`);
+      checks.push(
+        `  if (!env.OAUTH_CLIENT_ID) errors.push(\`\${h.schemeName} requires OAUTH_CLIENT_ID\`);`,
+      );
+      checks.push(
+        `  if (!env.OAUTH_CLIENT_SECRET) errors.push(\`\${h.schemeName} requires OAUTH_CLIENT_SECRET\`);`,
+      );
+      checks.push(
+        `  if (!env.OAUTH_TOKEN_URL) errors.push(\`\${h.schemeName} requires OAUTH_TOKEN_URL\`);`,
+      );
     }
   }
 
@@ -954,33 +1164,33 @@ function renderSharedTs(): string {
     "#!/usr/bin/env -S deno run -A",
     "/** Shared utilities for OpenAPI skill scripts. */",
     "export async function loadOperations(): Promise<any[]> {",
-    '  return JSON.parse(await Deno.readTextFile(new URL(\'../generated/operations.json\', import.meta.url)));',
+    "  return JSON.parse(await Deno.readTextFile(new URL('../generated/operations.json', import.meta.url)));",
     "}",
     "",
     "/** Build a typed example value from a schema definition. */",
     "export function buildSchemaExample(schema: unknown, depth?: number): unknown {",
-    "  if (!schema || typeof schema !== \'object\') return undefined;",
-    '  const s = schema as Record<string, unknown>;',
+    "  if (!schema || typeof schema !== 'object') return undefined;",
+    "  const s = schema as Record<string, unknown>;",
     "  if (s.example !== undefined) return s.example;",
-    "  if (s.type === \'string\') {",
-    '    if (s.format === \'date-time\') return \'2026-01-01T00:00:00Z\';',
-    '    if (s.format === \'date\') return \'2026-01-01\';',
-    '    if (s.format === \'email\') return \'user@example.com\';',
-    '    if (s.format === \'uuid\') return \'00000000-0000-0000-0000-000000000000\';',
-    '    if (s.format === \'uri\') return \'https://example.com\';',
+    "  if (s.type === 'string') {",
+    "    if (s.format === 'date-time') return '2026-01-01T00:00:00Z';",
+    "    if (s.format === 'date') return '2026-01-01';",
+    "    if (s.format === 'email') return 'user@example.com';",
+    "    if (s.format === 'uuid') return '00000000-0000-0000-0000-000000000000';",
+    "    if (s.format === 'uri') return 'https://example.com';",
     "    if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];",
     "    if (s.default !== undefined) return s.default;",
-    '    return \'string\';',
+    "    return 'string';",
     "  }",
-    "  if (s.type === \'integer\' || s.type === \'number\') {",
+    "  if (s.type === 'integer' || s.type === 'number') {",
     "    if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];",
     "    if (s.default !== undefined) return s.default;",
     "    if (s.minimum !== undefined) return s.minimum;",
     "    return 0;",
     "  }",
-    "  if (s.type === \'boolean\') return s.default !== undefined ? s.default : true;",
-    "  if (s.type === \'array\' && s.items) return [buildSchemaExample(s.items, (depth ?? 0) + 1)];",
-    "  if (s.type === \'object\' && s.properties) {",
+    "  if (s.type === 'boolean') return s.default !== undefined ? s.default : true;",
+    "  if (s.type === 'array' && s.items) return [buildSchemaExample(s.items, (depth ?? 0) + 1)];",
+    "  if (s.type === 'object' && s.properties) {",
     "    const required: string[] = Array.isArray(s.required) ? s.required : [];",
     "    const result: Record<string, unknown> = {};",
     "    for (const [pk, pv] of Object.entries(s.properties as Record<string, unknown>)) {",
@@ -991,7 +1201,7 @@ function renderSharedTs(): string {
     "  if (Array.isArray(s.allOf)) {",
     "    return s.allOf.reduce<Record<string, unknown>>((acc, part) => {",
     "      const ex = buildSchemaExample(part, (depth ?? 0) + 1);",
-    "      if (ex && typeof ex === \'object\') Object.assign(acc, ex as Record<string, unknown>);",
+    "      if (ex && typeof ex === 'object') Object.assign(acc, ex as Record<string, unknown>);",
     "      return acc;",
     "    }, {});",
     "  }",
@@ -1012,7 +1222,7 @@ function renderSharedTs(): string {
     "  if (rb?.schema) {",
     "    const ex = buildSchemaExample(rb.schema as Record<string, unknown>);",
     "    if (ex !== undefined) {",
-    '      lines.push(\'# Request body example:\');',
+    "      lines.push('# Request body example:');",
     "      lines.push(JSON.stringify(ex, null, 2));",
     "      lines.push('');",
     "    }",
@@ -1029,7 +1239,7 @@ function renderSharedTs(): string {
     "          lines.push(`# ${code} response: (no example available)`);",
     "        }",
     "      } else {",
-    "        lines.push(`# ${code}: ${String(resp.description ?? \'\')}`);",
+    "        lines.push(`# ${code}: ${String(resp.description ?? '')}`);",
     "      }",
     "    }",
     "  }",
@@ -1073,14 +1283,14 @@ function renderSharedTs(): string {
     "/** Apply auth headers based on operation auth hints and env vars. */",
     "export function applyAuthHeaders(requestHeaders: Headers, env: Record<string, string>, op: any): void {",
     "  const hints = Array.isArray(op?.authHints) ? op.authHints : [];",
-    '  for (const hint of hints) {',
-    '    if (hint.type === \'http\' && hint.scheme === \'bearer\' && env.API_TOKEN) {',
-    '      requestHeaders.set(\'authorization\', `Bearer ${env.API_TOKEN}`);',
-    '    } else if (hint.type === \'http\' && hint.scheme === \'basic\' && env.API_USERNAME) {',
-    '      const creds = btoa(`${env.API_USERNAME}:${env.API_PASSWORD ?? \'\'}`);',
-    '      requestHeaders.set(\'authorization\', `Basic ${creds}`);',
-    '    } else if (hint.type === \'apiKey\' && hint.in === \'header\' && hint.name && env.API_KEY) {',
-    '      requestHeaders.set(hint.name, env.API_KEY);',
+    "  for (const hint of hints) {",
+    "    if (hint.type === 'http' && hint.scheme === 'bearer' && env.API_TOKEN) {",
+    "      requestHeaders.set('authorization', `Bearer ${env.API_TOKEN}`);",
+    "    } else if (hint.type === 'http' && hint.scheme === 'basic' && env.API_USERNAME) {",
+    "      const creds = btoa(`${env.API_USERNAME}:${env.API_PASSWORD ?? ''}`);",
+    "      requestHeaders.set('authorization', `Basic ${creds}`);",
+    "    } else if (hint.type === 'apiKey' && hint.in === 'header' && hint.name && env.API_KEY) {",
+    "      requestHeaders.set(hint.name, env.API_KEY);",
     "    }",
     "  }",
     "}",
@@ -1093,14 +1303,14 @@ function renderSharedTs(): string {
     "  scope?: string,",
     "): Promise<string> {",
     "  const body = new URLSearchParams({",
-    '    grant_type: \'client_credentials\',',
-    '    client_id: clientId,',
-    '    client_secret: clientSecret,',
+    "    grant_type: 'client_credentials',",
+    "    client_id: clientId,",
+    "    client_secret: clientSecret,",
     "    ...(scope ? { scope } : {}),",
     "  });",
     "  const res = await fetch(tokenUrl, {",
-    '    method: \'POST\',',
-    '    headers: { \'content-type\': \'application/x-www-form-urlencoded\' },',
+    "    method: 'POST',",
+    "    headers: { 'content-type': 'application/x-www-form-urlencoded' },",
     "    body: body.toString(),",
     "  });",
     "  if (!res.ok) {",
@@ -1108,7 +1318,7 @@ function renderSharedTs(): string {
     "    throw new Error(`OAuth2 token fetch failed ${res.status}: ${text}`);",
     "  }",
     "  const json = JSON.parse(await res.text()) as { access_token: string; token_type?: string };",
-    '  return `${json.token_type ?? \'Bearer\'} ${json.access_token}`;',
+    "  return `${json.token_type ?? 'Bearer'} ${json.access_token}`;",
     "}",
     "",
   ].join("\n");
@@ -1123,7 +1333,7 @@ function renderCallApiTs(): string {
     "const args = parseArgs(Deno.args, {",
     '  string: ["operation", "method", "body", "server"],',
     '  collect: ["param", "header"],',
-    '});',
+    "});",
     "",
     "if (!args.operation) {",
     '  console.error("Usage: deno task call -- --operation <operationId> [--param k=v]... [--header h=v]... [--body <json>] [--server <url>]");',
@@ -1134,7 +1344,7 @@ function renderCallApiTs(): string {
     "const ops = JSON.parse(await Deno.readTextFile(new URL('../generated/operations.json', import.meta.url)));",
     "const op = ops.find((e: any) => e.operationId === args.operation);",
     "if (!op) {",
-    '  console.error(`Unknown operation: ${args.operation}`);',
+    "  console.error(`Unknown operation: ${args.operation}`);",
     '  console.error("Run: deno task list-operations");',
     "  Deno.exit(1);",
     "}",
@@ -1181,38 +1391,47 @@ function renderCallApiTs(): string {
 }
 
 function renderOperationWrapper(operation: OperationRecord): string {
-  const requiredParams = operation.parameters.filter((p) => p.required).map((p) => p.name);
-  const pathParams = operation.parameters.filter((p) => p.in === "path").map((p) => p.name);
+  const requiredParams = operation.parameters
+    .filter((p) => p.required)
+    .map((p) => p.name);
+  const pathParams = operation.parameters
+    .filter((p) => p.in === "path")
+    .map((p) => p.name);
   const hasBody = Boolean(operation.requestBody);
 
   const usageLines: string[] = [];
   usageLines.push(`Usage: deno task op:${operation.operationId} \\`);
-  if (pathParams.length) usageLines.push(`  --param ${pathParams.map((p) => `${p}=<${p}>`).join(" ")} \\`);
+  if (pathParams.length) {
+    usageLines.push(
+      `  --param ${pathParams.map((p) => `${p}=<${p}>`).join(" ")} \\`,
+    );
+  }
   usageLines.push("  [--param queryParam=value]... \\");
-  if (hasBody) usageLines.push("  --body '{\"key\":\"value\"}' \\");
+  if (hasBody) usageLines.push('  --body \'{"key":"value"}\' \\');
   usageLines.push("  [--server https://api.example.com]");
 
   const paramChecks = requiredParams.length
     ? [
-        "  for (const required of REQUIRED_PARAMS) {",
-        '    if (!(required in params)) {',
-        `      console.error(` + "`Missing required --param \${required}=... for \${OPERATION_ID}`);",
-        "      console.error(`Run: deno task op:\${OPERATION_ID} -- --help`);",
-        "      Deno.exit(1);",
-        "    }",
-        "  }",
-      ]
+      "  for (const required of REQUIRED_PARAMS) {",
+      "    if (!(required in params)) {",
+      `      console.error(` +
+      "`Missing required --param \${required}=... for \${OPERATION_ID}`);",
+      "      console.error(`Run: deno task op:\${OPERATION_ID} -- --help`);",
+      "      Deno.exit(1);",
+      "    }",
+      "  }",
+    ]
     : [];
 
   const summaryComment = operation.summary ? `  // ${operation.summary}` : "";
 
   const bodyBlock = [
-        "let requestBody: string | undefined = undefined;",
-        "if (args.body) {",
-        '  requestBody = String(args.body);',
-        '  if (!requestHeaders.has("content-type")) requestHeaders.set("content-type", "application/json");',
-        "}",
-      ].join("\n");
+    "let requestBody: string | undefined = undefined;",
+    "if (args.body) {",
+    "  requestBody = String(args.body);",
+    '  if (!requestHeaders.has("content-type")) requestHeaders.set("content-type", "application/json");',
+    "}",
+  ].join("\n");
 
   return [
     "#!/usr/bin/env -S deno run -A",
@@ -1230,7 +1449,7 @@ function renderOperationWrapper(operation: OperationRecord): string {
     "const args = parseArgs(Deno.args, {",
     '  string: ["body", "server", "help"],',
     '  collect: ["param", "header"],',
-    '  default: { help: false },',
+    "  default: { help: false },",
     "});",
     "",
     "if (args.help) {",
@@ -1259,8 +1478,10 @@ function renderOperationWrapper(operation: OperationRecord): string {
     "const res = await fetch(url, { method: METHOD, headers: requestHeaders, body: requestBody });",
     "const text = await res.text();",
     "let parsedBody: unknown;",
-    'try { parsedBody = JSON.parse(text); } catch { parsedBody = text; }',
+    "try { parsedBody = JSON.parse(text); } catch { parsedBody = text; }",
     `console.log(JSON.stringify({ operationId: OPERATION_ID, ok: res.ok, status: res.status, statusText: res.statusText, body: parsedBody }, null, 2));`,
     "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

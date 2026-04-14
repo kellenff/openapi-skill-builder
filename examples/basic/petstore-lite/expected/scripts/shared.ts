@@ -80,8 +80,7 @@ export function formatOperationExamples(op: Record<string, unknown>): string {
       }
     }
   }
-  return lines.join('
-');
+  return lines.join('\\n');
 }
 
 /** Parse --param key=value arguments into a Record<string,string>. */
