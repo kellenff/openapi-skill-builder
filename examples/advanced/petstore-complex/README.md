@@ -1,13 +1,17 @@
 # petstore-complex fixture
 
 ## Input
+
 - `input/openapi.json`
 
 ## Expected output
+
 - `expected/`
 
 ## Purpose
+
 Covers:
+
 - `$ref` resolution
 - path-level parameters
 - requestBody refs

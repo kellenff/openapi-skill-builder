@@ -1,10 +1,13 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this
+repository.
 
 ## Project Overview
 
-**openapi-skill-builder** generates Deno-based skills from OpenAPI 3.x specifications. It parses an OpenAPI spec and emits a complete skill scaffold: SKILL.md, deno.json, generated operation metadata, and TypeScript scripts for calling the API.
+**openapi-skill-builder** generates Deno-based skills from OpenAPI 3.x specifications. It parses an
+OpenAPI spec and emits a complete skill scaffold: SKILL.md, deno.json, generated operation metadata,
+and TypeScript scripts for calling the API.
 
 ## Commands
 
@@ -30,11 +33,15 @@ deno run -A scripts/verify_fixtures.ts --example basic/petstore-lite --verbose
 **Single-file generator**: `scripts/build_skill.ts` contains the entire build pipeline:
 
 1. **Loader** (`loadText`, `parseSpec`) — loads OpenAPI from file or URL, parses JSON or YAML
-2. **$ref resolution** — `resolveRefsInTree` recursively resolves JSON Pointers (`#/components/...`) throughout the spec tree
-3. **Manifest builder** (`buildManifest`) — extracts operations, parameters, request/response schemas, auth hints into a `BuildManifest` structure
-4. **Template emitters** (`emitSkill`, `render*`) — writes all generated files using string concatenation
+2. **$ref resolution** — `resolveRefsInTree` recursively resolves JSON Pointers (`#/components/...`)
+   throughout the spec tree
+3. **Manifest builder** (`buildManifest`) — extracts operations, parameters, request/response
+   schemas, auth hints into a `BuildManifest` structure
+4. **Template emitters** (`emitSkill`, `render*`) — writes all generated files using string
+   concatenation
 
-The `BuildManifest` is the central data structure passed to all template functions. Operations, auth hints, and schemas are fully resolved before templating begins.
+The `BuildManifest` is the central data structure passed to all template functions. Operations, auth
+hints, and schemas are fully resolved before templating begins.
 
 **Generated output structure**:
 
@@ -48,10 +55,15 @@ The `BuildManifest` is the central data structure passed to all template functio
 
 ## Fixture System
 
-Fixtures live under `examples/<tier>/<name>/` with `input/` (source spec) and `expected/` (checked-in output). The three tiers (basic, advanced, public) represent increasing spec complexity. Use `deno task verify` to catch regressions when changing the generator.
+Fixtures live under `examples/<tier>/<name>/` with `input/` (source spec) and `expected/`
+(checked-in output). The three tiers (basic, advanced, public) represent increasing spec complexity.
+Use `deno task verify` to catch regressions when changing the generator.
 
 ## Key Design Patterns
 
-- **$ref preservation in raw security** — `rawSecurity` is captured from the unresolved spec to preserve `$ref` keys for auth resolution, while `resolved` is used for everything else
-- **One-level vs recursive ref resolution** — `resolveRefOnce` expands a single ref; `resolveRefsInTree` traverses the full tree
-- **Schema normalization** — `normalizeSchema` extracts a flat `SchemaDetail` type with type/format/enum/default/constraints, recursively handling `allOf`/`oneOf`/`anyOf`
+- **$ref preservation in raw security** — `rawSecurity` is captured from the unresolved spec to preserve `$ref`keys for auth resolution, while`resolved`
+  is used for everything else
+- **One-level vs recursive ref resolution** — `resolveRefOnce` expands a single ref;
+  `resolveRefsInTree` traverses the full tree
+- **Schema normalization** — `normalizeSchema` extracts a flat `SchemaDetail` type with
+  type/format/enum/default/constraints, recursively handling `allOf`/`oneOf`/`anyOf`

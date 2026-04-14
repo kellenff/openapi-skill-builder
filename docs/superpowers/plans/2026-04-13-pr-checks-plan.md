@@ -1,10 +1,14 @@
 # PR Checks Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
+> (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
+> checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a GitHub Actions workflow that runs `deno lint`, `deno fmt --check`, and tests on every pull request.
+**Goal:** Add a GitHub Actions workflow that runs `deno lint`, `deno fmt --check`, and tests on
+every pull request.
 
-**Architecture:** Single new workflow file triggered on `pull_request` events. Uses Deno's built-in linting and formatting (no extra packages). Steps run sequentially in one job.
+**Architecture:** Single new workflow file triggered on `pull_request` events. Uses Deno's built-in
+linting and formatting (no extra packages). Steps run sequentially in one job.
 
 **Tech Stack:** GitHub Actions, Deno (built-in `deno lint` and `deno fmt --check`)
 

@@ -6,6 +6,7 @@ This directory contains concrete generator fixtures using a nested structure:
 - `*/expected/` holds expected generated skill artifacts
 
 These fixtures make it easy to:
+
 - inspect generator behavior
 - regression test output shape
 - compare changes across generator revisions

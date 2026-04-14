@@ -34,6 +34,7 @@ deno run -A skills/openapi-skill-builder/scripts/verify_fixtures.ts \
 ```
 
 Use fixtures when:
+
 - changing generator output structure
 - changing auth/schema/ref handling
 - checking snapshot readability

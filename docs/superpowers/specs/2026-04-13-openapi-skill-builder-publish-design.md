@@ -31,7 +31,8 @@ The `CLAWDHUB_TOKEN` environment variable is used for non-interactive authentica
 
 ### Known Issue: acceptLicenseTerms Bug (CLI v0.7.0)
 
-The published clawhub CLI v0.7.0 is missing the `acceptLicenseTerms` field in the publish payload. CI patches this before publishing:
+The published clawhub CLI v0.7.0 is missing the `acceptLicenseTerms` field in the publish payload.
+CI patches this before publishing:
 
 ```bash
 CLAWHUB_CLI=$(find ~/.npm/_npx -name "cli.js" -path "*/clawhub/dist/*" 2>/dev/null | head -1)
