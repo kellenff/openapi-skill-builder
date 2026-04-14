@@ -12,13 +12,23 @@
     "verify:update": "deno run -A scripts/verify_fixtures.ts --update"
   },
   "lint": {
-    "exclude": ["examples/**/expected/**"],
+    "exclude": [
+      "examples/**/expected/**",
+      ".idea/**",
+      ".claude/worktrees/**",
+      ".claude/grfp/**"
+    ],
     "rules": {
       "tags": ["recommended"]
     }
   },
   "fmt": {
     "lineWidth": 100,
-    "exclude": ["examples/**/expected/**"]
+    "exclude": [
+      "examples/**/expected/**",
+      ".idea/**",
+      ".claude/worktrees/**",
+      ".claude/grfp/**"
+    ]
   }
 }

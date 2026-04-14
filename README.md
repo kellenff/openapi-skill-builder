@@ -32,8 +32,8 @@ Auth handled: bearer, basic, apiKey, OAuth2.
 
 ## Quality proof
 
-Regression-tested against 3 complexity tiers (basic → advanced → public API).
-Every change verified before release. 0 shipped regressions.
+Regression-tested against 3 complexity tiers (basic → advanced → public API). Every change verified
+before release. 0 shipped regressions.
 
 ## Generated output example
 
