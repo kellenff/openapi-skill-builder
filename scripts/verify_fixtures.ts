@@ -11,7 +11,7 @@
 
 import * as path from "jsr:@std/path";
 import { parseArgs } from "jsr:@std/cli@^1.0.19/parse-args";
-import { emptyDir, ensureDir, walk } from "jsr:@std/fs";
+import { emptyDir, walk } from "jsr:@std/fs";
 
 // ---------------------------------------------------------------------------
 // CLI
