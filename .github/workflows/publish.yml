@@ -26,7 +26,7 @@ jobs:
       - name: Run bump script
         id: bump
         run: |
-          deno run -A scripts/bump_version.ts 2>&1 >> $GITHUB_OUTPUT
+          deno run -A scripts/bump_version.ts >> $GITHUB_OUTPUT 2>&1
 
       - name: Check if publish needed
         if: steps.bump.outputs.bump_type == 'none'
