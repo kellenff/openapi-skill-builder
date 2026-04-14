@@ -11,7 +11,14 @@
     "verify": "deno run -A scripts/verify_fixtures.ts",
     "verify:update": "deno run -A scripts/verify_fixtures.ts --update"
   },
+  "lint": {
+    "exclude": ["examples/**/expected/**"],
+    "rules": {
+      "tags": ["recommended"]
+    }
+  },
   "fmt": {
-    "lineWidth": 100
+    "lineWidth": 100,
+    "exclude": ["examples/**/expected/**"]
   }
 }
