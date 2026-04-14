@@ -1,6 +1,6 @@
 #!/usr/bin/env -S deno run --allow-all
 
-import { parseArgs } from "jsr:@std/cli@^1.0.19/parse-args";
+import { parseArgs } from "flags";
 
 const cli = parseArgs(Deno.args);
 const commitRange = cli["commit-range"] as string | undefined;
@@ -82,7 +82,7 @@ function parseCommits(range: string): Array<{
 
       // Parse "type(scope): subject" or "type: subject"
       const match = firstLine.match(/^(\w+)(?:\(([^)]+)\))?!?:\s+(.+)$/);
-      if (!match)
+      if (!match) {
         return {
           type: "",
           scope: null,
@@ -90,12 +90,12 @@ function parseCommits(range: string): Array<{
           body,
           breaking: false,
         };
+      }
 
       const type = match[1];
       const scope = match[2] ?? null;
       const subject = match[3];
-      const breaking =
-        body.includes("BREAKING CHANGE:") || firstLine.includes("!");
+      const breaking = body.includes("BREAKING CHANGE:") || firstLine.includes("!");
 
       return { type, scope, subject, body, breaking };
     },
@@ -175,8 +175,7 @@ function formatChangelog(
   const sections: Record<string, string[]> = {};
 
   for (const c of commits) {
-    const section =
-      c.type === "feat" ? "Features" : c.type === "fix" ? "Bug Fixes" : "Other";
+    const section = c.type === "feat" ? "Features" : c.type === "fix" ? "Bug Fixes" : "Other";
     if (!sections[section]) sections[section] = [];
     sections[section].push(`- ${c.subject}`);
   }

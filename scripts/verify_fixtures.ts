@@ -9,9 +9,9 @@
  *   deno run -A scripts/verify_fixtures.ts --example basic/petstore-lite
  */
 
-import * as path from "jsr:@std/path";
-import { parseArgs } from "jsr:@std/cli@^1.0.19/parse-args";
-import { emptyDir, walk } from "jsr:@std/fs";
+import * as path from "path";
+import { parseArgs } from "flags";
+import { emptyDir, walk } from "@std/fs";
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -107,9 +107,10 @@ async function buildExample(
       outDir,
     ],
   });
-  const { code } = await cmd.spawn().then((p) => p.status);
-  if (code !== 0)
+  const { code } = await (await cmd.spawn()).status;
+  if (code !== 0) {
     throw new Error(`build_skill.ts exited ${code} for ${example.relPath}`);
+  }
   return outDir;
 }
 

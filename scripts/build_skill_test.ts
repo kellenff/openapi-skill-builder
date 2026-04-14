@@ -1,16 +1,14 @@
 #!/usr/bin/env -S deno run -A
+// deno-lint-ignore-file no-explicit-any
 
 /**
  * Tests for the OpenAPI skill builder.
  * Run with: deno test -A scripts/build_skill_test.ts
  */
 
-import * as path from "jsr:@std/path";
-import {
-  assertEquals,
-  assertExists,
-  assertStringIncludes,
-} from "jsr:@std/assert";
+import * as path from "path";
+import { fromFileUrl } from "jsr:@std/path@^1.1.2";
+import { assertEquals, assertExists, assertStringIncludes } from "jsr:@std/assert@^1.0.5";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -22,7 +20,7 @@ const PETSTORE_SIMPLE = new URL("petstore-openapi.json", SPEC_DIR);
 const PETSTORE_COMPLEX = new URL("petstore-complex.json", SPEC_DIR);
 
 // Always resolve build_skill.ts relative to this file's location.
-const SCRIPTS_DIR = path.dirname(path.fromFileUrl(import.meta.url));
+const SCRIPTS_DIR = path.dirname(fromFileUrl(import.meta.url));
 const BUILDER_SCRIPT = path.join(SCRIPTS_DIR, "build_skill.ts");
 
 async function runBuild(inputUrl: URL, name: string): Promise<string> {
@@ -41,7 +39,7 @@ async function runBuild(inputUrl: URL, name: string): Promise<string> {
       out,
     ],
   });
-  const { code } = await cmd.spawn().then((p) => p.status);
+  const { code } = await (await cmd.spawn()).status;
   if (code !== 0) throw new Error(`build_skill.ts exited with code ${code}`);
   return out;
 }
@@ -55,11 +53,11 @@ Deno.test("ref resolution: $ref in parameters is expanded", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const getPet = ops.find((o) => o.operationId === "getPet");
   assertExists(getPet, "getPet operation should exist");
 
   // PetId parameter comes from a $ref
+  /* deno-lint-ignore no-explicit-any */
   const petIdParam = getPet.parameters.find((p: any) => p.name === "petId");
   assertExists(petIdParam, "petId param should be resolved");
   assertEquals(petIdParam.in, "path");
@@ -75,7 +73,6 @@ Deno.test(
     const ops = JSON.parse(
       await Deno.readTextFile(path.join(out, "generated", "operations.json")),
     ) as any[];
-
     const createPet = ops.find((o) => o.operationId === "createPet");
     assertExists(createPet);
     assertExists(createPet.requestBody, "createPet should have a requestBody");
@@ -96,7 +93,6 @@ Deno.test("ref resolution: $ref in responses is expanded", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const listPets = ops.find((o) => o.operationId === "listPets");
   assertExists(listPets, "listPets should exist");
   assertExists(listPets.responses["200"], "200 response should exist");
@@ -114,7 +110,6 @@ Deno.test("ref resolution: allOf is preserved in schema", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const getPet = ops.find((o) => o.operationId === "getPet");
   // Pet is allOf[PetBase, { id, tags }]
   assertExists(
@@ -132,8 +127,10 @@ Deno.test("auth: bearerAuth appears in global auth hints", async () => {
   const out = await runBuild(PETSTORE_SIMPLE, "auth-bearer");
   const manifest = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "manifest.json")),
+    /* deno-lint-ignore no-explicit-any */
   ) as any;
 
+  /* deno-lint-ignore no-explicit-any */
   const bearer = manifest.authHints.find(
     (h: any) => h.schemeName === "bearerAuth",
   );
@@ -147,9 +144,9 @@ Deno.test("auth: OAuth2 appears in per-operation hints when used", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const listOrders = ops.find((o) => o.operationId === "listOrders");
   assertExists(listOrders);
+  /* deno-lint-ignore no-explicit-any */
   const oauth2 = listOrders.authHints.find((h: any) => h.type === "oauth2");
   assertExists(oauth2, "oauth2 should appear in listOrders auth hints");
   assertEquals(oauth2.scopes.length, 4, "Should have 4 OAuth2 scopes");
@@ -166,8 +163,8 @@ Deno.test("auth: apiKey appears with correct in/name", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const listPets = ops.find((o) => o.operationId === "listPets");
+  /* deno-lint-ignore no-explicit-any */
   const apiKey = listPets.authHints.find((h: any) => h.type === "apiKey");
   assertExists(apiKey, "apiKeyAuth should appear");
   assertEquals(apiKey.name, "X-API-Key");
@@ -208,7 +205,6 @@ Deno.test(
     const manifest = JSON.parse(
       await Deno.readTextFile(path.join(out, "generated", "manifest.json")),
     ) as any;
-
     for (const op of manifest.operations) {
       const filename = op.operationId.replace(/[^a-zA-Z0-9._-]+/g, "_") + ".ts";
       const filePath = path.join(out, "scripts", "operations", filename);
@@ -226,17 +222,21 @@ Deno.test("output: deno.json contains all expected tasks", async () => {
   const out = await runBuild(PETSTORE_SIMPLE, "output-deno");
   const denoJson = JSON.parse(
     await Deno.readTextFile(path.join(out, "deno.json")),
+    /* deno-lint-ignore no-explicit-any */
   ) as any;
 
   assertEquals(typeof denoJson.tasks, "object");
   assertExists(denoJson.tasks["list-operations"]);
   assertExists(denoJson.tasks["call"]);
   assertExists(denoJson.tasks["validate-env"]);
-  for (const op of (
-    JSON.parse(
-      await Deno.readTextFile(path.join(out, "generated", "manifest.json")),
-    ) as any
-  ).operations) {
+  for (
+    const op of (
+      JSON.parse(
+        await Deno.readTextFile(path.join(out, "generated", "manifest.json")),
+        /* deno-lint-ignore no-explicit-any */
+      ) as any
+    ).operations
+  ) {
     assertExists(
       denoJson.tasks[`op:${op.operationId}`],
       `op:${op.operationId} task should exist`,
@@ -271,8 +271,8 @@ Deno.test("parameter schema: enum values are captured", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const listPets = ops.find((o) => o.operationId === "listPets");
+  /* deno-lint-ignore no-explicit-any */
   const statusParam = listPets.parameters.find((p: any) => p.name === "status");
   assertEquals(statusParam.schema?.enum, ["available", "pending", "sold"]);
   assertEquals(statusParam.schema?.default, "available");
@@ -283,8 +283,8 @@ Deno.test("parameter schema: numeric constraints are captured", async () => {
   const ops = JSON.parse(
     await Deno.readTextFile(path.join(out, "generated", "operations.json")),
   ) as any[];
-
   const listPets = ops.find((o) => o.operationId === "listPets");
+  /* deno-lint-ignore no-explicit-any */
   const limitParam = listPets.parameters.find((p: any) => p.name === "limit");
   assertEquals(limitParam.schema?.minimum, 1);
   assertEquals(limitParam.schema?.maximum, 100);
